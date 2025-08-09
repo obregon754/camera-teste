@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Exemplo de câmera (com permissão)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 20px; }
+    video, canvas { max-width: 100%; border: 1px solid #ccc; border-radius: 6px; }
+    #controls { margin-top: 10px; display:flex; gap:8px; flex-wrap:wrap; }
+    button { padding:8px 12px; }
+  </style>
+</head>
+<body>
+  <h1>Câmera (com permissão do usuário)</h1>
+  <p>O navegador pedirá permissão para usar a câmera. Só funciona se o utilizador aceitar.</p>
+
+  <video id="video" autoplay playsinline></video>
+  <canvas id="snapshot" style="display:none"></canvas>
+
+  <div id="controls">
+    <button id="startBtn">Iniciar câmera</button>
+    <button id="stopBtn" disabled>Parar câmera</button>
+    <button id="captureBtn" disabled>Capturar foto</button>
+    <a id="downloadLink" style="display:none">Descarregar foto</a>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const snapshot = document.getElementById('snapshot');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const captureBtn = document.getElementById('captureBtn');
+    const downloadLink = document.getElementById('downloadLink');
+
+    let currentStream = null;
+
+    async function startCamera() {
+      // Exemplos de constraints: preferir a câmara frontal (user) ou traseira (environment)
+      const constraints = { video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false };
+
+      try {
+        // Isso dispara a janela de permissão do navegador.
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        currentStream = stream;
+        video.srcObject = stream;
+
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        captureBtn.disabled = false;
+        downloadLink.style.display = 'none';
+      } catch (err) {
+        console.error('Erro ao acessar a câmera:', err);
+        alert('Não foi possível aceder à câmera. Verifique as permissões e se está a usar HTTPS/localhost.');
+      }
+    }
+
+    function stopCamera() {
+      if (!currentStream) return;
+      // Parar todas as tracks para libertar a câmera
+      currentStream.getTracks().forEach(track => track.stop());
+      currentStream = null;
+      video.srcObject = null;
+
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      captureBtn.disabled = true;
+    }
+
+    function capturePhoto() {
+      if (!currentStream) return;
+      const w = video.videoWidth;
+      const h = video.videoHeight;
+      snapshot.width = w;
+      snapshot.height = h;
+      const ctx = snapshot.getContext('2d');
+      ctx.drawImage(video, 0, 0, w, h);
+
+      // Mostrar a imagem e criar link para descarregar
+      snapshot.style.display = 'block';
+      snapshot.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        downloadLink.href = url;
+        downloadLink.download = `foto_${Date.now()}.png`;
+        downloadLink.textContent = 'Descarregar foto';
+        downloadLink.style.display = 'inline';
+      }, 'image/png');
+    }
+
+    // Eventos
+    startBtn.addEventListener('click', startCamera);
+    stopBtn.addEventListener('click', stopCamera);
+    captureBtn.addEventListener('click', capturePhoto);
+
+    // Antes de fechar a página, garantir que a câmera está parada
+    window.addEventListener('beforeunload', () => {
+      if (currentStream) {
+        currentStream.getTracks().forEach(t => t.stop());
+      }
+    });
+  </script>
+</body>
+</html>
